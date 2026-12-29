@@ -1,0 +1,8 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+[[mods]]
+modId="loe_depths"
+version="1.0.0"
+displayName="Legends of Eternity: Depths"
+description='''New bosses, unique gear and a mastery tree.'''

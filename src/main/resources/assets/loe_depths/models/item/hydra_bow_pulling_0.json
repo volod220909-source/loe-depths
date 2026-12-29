@@ -1,0 +1,6 @@
+{
+ "parent": "minecraft:item/bow",
+ "textures": {
+  "layer0": "loe_depths:item/hydra_bow_pulling_0"
+ }
+}
