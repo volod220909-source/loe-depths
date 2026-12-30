@@ -91,6 +91,8 @@ public class Client {
         }
     }
 
+    static void openTree() { Minecraft.getInstance().setScreen(new TreeScreen()); }
+
     static class TreeScreen extends Screen {
         private static final int[] COLORS = {0xFFE0453A, 0xFF4AD6E0, 0xFF45C95A};
         private String state = "";
@@ -110,13 +112,11 @@ public class Client {
                 int node = n;
                 boolean owned = (Tree.clientMask & 1 << n) != 0;
                 String[] info = Tree.node(cls, n);
-                Component name = Component.translatable("stat.loe_depths." + info[0], info[1]);
-                Button b = Button.builder(Component.literal(owned ? "✔" : String.valueOf(Tree.cost(n))),
-                        x -> Tree.NET.sendToServer(new Tree.Buy(node)))
-                    .bounds(cx(n) - 11, cy(n) - 10, 22, 20)
-                    .tooltip(Tooltip.create(name)).build();
-                b.active = Tree.canBuy(Tree.clientLevel, Tree.clientMask, n);
-                addRenderableWidget(b);
+                Component tip = Component.translatable("stat.loe_depths." + info[0], info[1])
+                    .append("\n").append(Component.translatable("screen.loe_depths.cost", Tree.cost(n)));
+                addRenderableWidget(new Ui.Slot(cx(n) - 11, cy(n) - 11, 22, Ui.icon(info[0]), owned,
+                    Tree.canBuy(Tree.clientLevel, Tree.clientMask, n), owned ? "✔" : String.valueOf(Tree.cost(n)),
+                    n == 0 ? Ui.GOLD : COLORS[(n - 1) / 6], tip, () -> Tree.NET.sendToServer(new Tree.Buy(node))));
             }
         }
 
@@ -135,7 +135,8 @@ public class Client {
         @Override
         public void render(GuiGraphics g, int mx, int my, float partial) {
             renderBackground(g);
-            g.drawCenteredString(font, title, width / 2, 6, 0xFFD75E);
+            Ui.panel(g, width / 2 - 170, 3, 340, 223);
+            g.drawCenteredString(font, title, width / 2, 7, Ui.GOLD);
             String cls = Tree.clientClass;
             if (Tree.branches(cls) == null) {
                 g.drawCenteredString(font, Component.translatable("screen.loe_depths.noclass"), width / 2, 60, 0xFFFFFF);
@@ -150,9 +151,6 @@ public class Client {
                 for (int step = 1; step < 6; step++) link(g, first + step - 1, first + step, COLORS[b]);
                 g.drawString(font, Tree.branches(cls)[b].split(":")[0], cx(first) + 16, cy(first) - 4, COLORS[b]);
             }
-            for (int n = 0; n <= 18; n++)
-                if ((Tree.clientMask & 1 << n) != 0)
-                    g.fill(cx(n) - 13, cy(n) - 12, cx(n) + 13, cy(n) + 12, n == 0 ? 0xFFFFD75E : COLORS[(n - 1) / 6]);
             super.render(g, mx, my, partial);
         }
 

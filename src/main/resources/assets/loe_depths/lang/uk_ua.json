@@ -57,5 +57,9 @@
  "stat.loe_depths.NOFALL": "Без шкоди від падіння",
  "stat.loe_depths.POISON": "+%s%% шанс отруїти",
  "stat.loe_depths.BURN": "+%s%% шанс підпалити",
- "screen.loe_depths.noclass": "Спочатку обери клас (клавіша K)"
+ "screen.loe_depths.noclass": "Спочатку обери клас (клавіша K)",
+ "screen.loe_depths.hero": "✦ Меню героя ✦",
+ "screen.loe_depths.pick": "Обери свій шлях (змінити не можна)",
+ "screen.loe_depths.stats": "Рівень %s · Очки %s · Престиж %s",
+ "screen.loe_depths.cost": "Ціна: %s"
 }
