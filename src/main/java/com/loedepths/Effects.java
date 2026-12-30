@@ -39,12 +39,12 @@ public class Effects {
         if (e.phase != TickEvent.Phase.END || !(e.player instanceof ServerPlayer p) || p.tickCount % 20 != 0) return;
         boolean hydra = Gear.fullSet(p, Gear.Mat.HYDRA), ash = Gear.fullSet(p, Gear.Mat.ASH), reaper = Gear.fullSet(p, Gear.Mat.REAPER);
         AttributeModifier.Operation add = AttributeModifier.Operation.ADDITION, mul = AttributeModifier.Operation.MULTIPLY_TOTAL;
-        modifier(p, Attributes.ATTACK_DAMAGE, 1, Tree.count(p, 0), add);
-        modifier(p, Attributes.MAX_HEALTH, 2, Tree.count(p, 1) * 4 + (hydra ? 20 : 0), add);
-        modifier(p, Attributes.MOVEMENT_SPEED, 3, Tree.count(p, 2) * 0.05, mul);
-        modifier(p, Attributes.ATTACK_SPEED, 4, Tree.count(p, 2) * 0.15, add);
-        modifier(p, Attributes.ARMOR, 5, Math.min(5, Tree.count(p, 4)) * 2 + (ash ? 8 : 0), add);
-        if (Tree.has(p, 1, 5)) effect(p, MobEffects.REGENERATION, 60, 0);
+        modifier(p, Attributes.ATTACK_DAMAGE, 1, Tree.sum(p, "DMG"), add);
+        modifier(p, Attributes.MAX_HEALTH, 2, Tree.sum(p, "HP") + (hydra ? 20 : 0), add);
+        modifier(p, Attributes.MOVEMENT_SPEED, 3, Tree.sum(p, "SPEED") / 100.0, mul);
+        modifier(p, Attributes.ATTACK_SPEED, 4, Tree.sum(p, "ATKSPD") / 100.0, mul);
+        modifier(p, Attributes.ARMOR, 5, Tree.sum(p, "ARMOR") + (ash ? 8 : 0), add);
+        if (Tree.sum(p, "REGEN") > 0) effect(p, MobEffects.REGENERATION, 60, 0);
         if (hydra) effect(p, MobEffects.REGENERATION, 60, 1);
         if (ash) { effect(p, MobEffects.FIRE_RESISTANCE, 60, 0); effect(p, MobEffects.DAMAGE_RESISTANCE, 60, 1); }
         if (reaper) { effect(p, MobEffects.MOVEMENT_SPEED, 60, 1); effect(p, MobEffects.DAMAGE_BOOST, 60, 1); }
@@ -60,7 +60,12 @@ public class Effects {
             effect(t, MobEffects.POISON, 140, 2);
         if (e.getSource().getEntity() instanceof ServerPlayer p && p != t) {
             float amount = e.getAmount();
-            if (Tree.has(p, 0, 5)) amount *= 1.25F;
+            if (p.getRandom().nextInt(100) < Tree.sum(p, "CRIT")) amount *= 1.5F;
+            if (e.getSource().getDirectEntity() instanceof net.minecraft.world.entity.projectile.AbstractArrow)
+                amount *= 1 + Tree.sum(p, "ARROW") / 100F;
+            if (e.getSource().is(DamageTypes.INDIRECT_MAGIC)) amount *= 1 + Tree.sum(p, "MAGIC") / 100F;
+            if (p.getRandom().nextInt(100) < Tree.sum(p, "POISON")) effect(t, MobEffects.POISON, 100, 1);
+            if (p.getRandom().nextInt(100) < Tree.sum(p, "BURN")) t.setSecondsOnFire(5);
             // weapon effects only for direct melee hits
             if (e.getSource().is(DamageTypes.PLAYER_ATTACK)) {
                 Item held = p.getMainHandItem().getItem();
@@ -84,12 +89,12 @@ public class Effects {
                         near.hurt(p.damageSources().indirectMagic(p, p), amount * 0.5F);
                 }
             }
-            p.heal(amount * 0.04F * Math.min(5, Tree.count(p, 3)));
+            p.heal(amount * Tree.sum(p, "LEECH") / 100F);
             e.setAmount(amount);
         }
         if (t instanceof ServerPlayer p && e.getSource().getEntity() instanceof LivingEntity attacker && attacker != p
                 && !e.getSource().is(DamageTypes.THORNS)) {
-            if (Tree.has(p, 4, 5)) attacker.hurt(p.damageSources().thorns(p), e.getAmount() * 0.3F);
+            if (Tree.sum(p, "REFLECT") > 0) attacker.hurt(p.damageSources().thorns(p), e.getAmount() * Tree.sum(p, "REFLECT") / 100F);
             if (Gear.fullSet(p, Gear.Mat.ASH)) attacker.setSecondsOnFire(5);
         }
     }
@@ -102,14 +107,14 @@ public class Effects {
 
     @SubscribeEvent
     public void fall(LivingFallEvent e) {
-        if (e.getEntity() instanceof ServerPlayer p && Tree.has(p, 2, 5)) e.setCanceled(true);
+        if (e.getEntity() instanceof ServerPlayer p && Tree.sum(p, "NOFALL") > 0) e.setCanceled(true);
     }
 
     @SubscribeEvent
     public void kill(LivingDeathEvent e) {
         if (e.getSource().getEntity() instanceof ServerPlayer p && e.getEntity() != p) {
             Tree.addXp(p, (int) Math.max(5, e.getEntity().getMaxHealth()));
-            if (Tree.has(p, 3, 5)) p.heal(6);
+            p.heal(Tree.sum(p, "KILLHEAL"));
         }
     }
 

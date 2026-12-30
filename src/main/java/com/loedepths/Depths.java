@@ -33,11 +33,11 @@ public class Depths {
     }
 
     private void attributes(EntityAttributeCreationEvent e) {
-        e.put(Mobs.HYDRA.get(), Spider.createAttributes().add(Attributes.MAX_HEALTH, 320)
+        e.put(Mobs.HYDRA.get(), Spider.createAttributes().add(Attributes.MAX_HEALTH, 500)
             .add(Attributes.ATTACK_DAMAGE, 11).add(Attributes.ARMOR, 6).add(Attributes.KNOCKBACK_RESISTANCE, 0.6).build());
-        e.put(Mobs.KNIGHT.get(), Zombie.createAttributes().add(Attributes.MAX_HEALTH, 500)
+        e.put(Mobs.KNIGHT.get(), Zombie.createAttributes().add(Attributes.MAX_HEALTH, 800)
             .add(Attributes.ATTACK_DAMAGE, 16).add(Attributes.ARMOR, 16).add(Attributes.KNOCKBACK_RESISTANCE, 0.9).build());
-        e.put(Mobs.REAPER.get(), AbstractSkeleton.createAttributes().add(Attributes.MAX_HEALTH, 380)
+        e.put(Mobs.REAPER.get(), AbstractSkeleton.createAttributes().add(Attributes.MAX_HEALTH, 600)
             .add(Attributes.ATTACK_DAMAGE, 13).add(Attributes.ARMOR, 8).add(Attributes.MOVEMENT_SPEED, 0.32).build());
     }
 

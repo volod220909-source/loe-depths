@@ -49,19 +49,28 @@ public class Stats {
     private static String cls(Player p) { return p.getPersistentData().getCompound("LegendsOfEternity").getString("Class"); }
 
     // max mana, max stamina, mana per second, stamina per second
-    private static float[] limits(String cls) {
+    private static float[] limits(Player p) {
+        float[] base = base(cls(p));
+        base[0] += Tree.sum(p, "MANA");
+        base[1] += Tree.sum(p, "STAMINA");
+        base[2] += Tree.sum(p, "MREGEN");
+        base[3] += Tree.sum(p, "SREGEN");
+        return base;
+    }
+
+    private static float[] base(String cls) {
         return switch (cls) {
-            case "archer" -> new float[]{100, 125, 2, 3.3F};
-            case "assassin" -> new float[]{80, 200, 2, 2.5F};
-            case "mage" -> new float[]{200, 70, 5, 2};
-            default -> new float[]{100, 100, 2, 2.3F};
+            case "archer" -> new float[]{100, 125, 2, 33};
+            case "assassin" -> new float[]{80, 200, 2, 25};
+            case "mage" -> new float[]{200, 70, 5, 20};
+            default -> new float[]{100, 100, 2, 23};
         };
     }
 
     private static CompoundTag bars(Player p) {
         CompoundTag t = p.getPersistentData().getCompound("loe_bars");
         if (!t.contains("Mana")) {
-            float[] max = limits(cls(p));
+            float[] max = limits(p);
             t.putFloat("Mana", max[0]);
             t.putFloat("Stamina", max[1]);
         }
@@ -71,7 +80,7 @@ public class Stats {
 
     private static void send(ServerPlayer p) {
         CompoundTag t = bars(p);
-        float[] max = limits(cls(p));
+        float[] max = limits(p);
         Tree.NET.send(PacketDistributor.PLAYER.with(() -> p),
             new Bars(t.getFloat("Mana"), t.getFloat("Stamina"), (int) max[0], (int) max[1]));
     }
@@ -79,8 +88,14 @@ public class Stats {
     private static void change(ServerPlayer p, String key, float amount) {
         if (p.isCreative() || p.isSpectator()) return;
         CompoundTag t = bars(p);
-        float max = limits(cls(p))[key.equals("Mana") ? 0 : 1];
+        float max = limits(p)[key.equals("Mana") ? 0 : 1];
         t.putFloat(key, Math.max(0, Math.min(max, t.getFloat(key) + amount)));
+        // exhausted: slow walking and slow attacks
+        if (key.equals("Stamina") && t.getFloat(key) < 1) {
+            p.setSprinting(false);
+            p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1, false, false));
+            p.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 60, 1, false, false));
+        }
         send(p);
     }
 
@@ -101,17 +116,52 @@ public class Stats {
         if (crouch && !t.getBoolean("Crouch")) change(p, "Stamina", -8);
         t.putBoolean("Crouch", crouch);
         if (p.tickCount % 20 != 0) return;
-        float[] max = limits(cls(p));
+        Tree.sync(p);
+        float[] max = limits(p);
         change(p, "Mana", max[2]);
         change(p, "Stamina", p.isSprinting() ? -1 : max[3]);
-        if (bars(p).getFloat("Stamina") < 1 && !p.isCreative())
-            p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1, false, false));
         send(p);
     }
 
     @SubscribeEvent
     public void jump(LivingEvent.LivingJumpEvent e) {
         if (e.getEntity() instanceof ServerPlayer p) change(p, "Stamina", -10);
+    }
+
+    // class weapons of the base mod are named <material>_<type>; boss weapons are not restricted
+    private static boolean forbidden(Player p, ItemStack s) {
+        var id = ForgeRegistries.ITEMS.getKey(s.getItem());
+        if (p.level().isClientSide || id == null || !id.getNamespace().equals("legends_of_eternity")) return false;
+        String path = id.getPath();
+        if (!path.matches("(wooden|stone|iron|golden|diamond|netherite)_(greatsword|dagger|staff|bow)")) return false;
+        String owner = path.endsWith("greatsword") ? "warrior" : path.endsWith("dagger") ? "assassin"
+            : path.endsWith("staff") ? "mage" : "archer";
+        if (owner.equals(cls(p))) return false;
+        p.displayClientMessage(net.minecraft.network.chat.Component.literal("Це зброя іншого класу"), true);
+        return true;
+    }
+
+    @SubscribeEvent
+    public void attack(net.minecraftforge.event.entity.player.AttackEntityEvent e) {
+        if (forbidden(e.getEntity(), e.getEntity().getMainHandItem())) e.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public void use(net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickItem e) {
+        if (forbidden(e.getEntity(), e.getItemStack())) e.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public void shoot(net.minecraftforge.event.entity.player.ArrowLooseEvent e) {
+        if (forbidden(e.getEntity(), e.getBow())) e.setCanceled(true);
+    }
+
+    // puts every base mod recipe into the recipe book
+    @SubscribeEvent
+    public void recipes(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p)
+            p.awardRecipes(p.server.getRecipeManager().getRecipes().stream()
+                .filter(r -> r.getId().getNamespace().equals("legends_of_eternity")).toList());
     }
 
     private static boolean isArmor(ItemStack s, String cls) {

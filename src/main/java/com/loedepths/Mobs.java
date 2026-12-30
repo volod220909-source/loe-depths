@@ -10,6 +10,7 @@ import net.minecraft.world.BossEvent;
 import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.SmallFireball;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -51,6 +52,11 @@ public class Mobs {
     public static class Hydra extends Spider {
         public Hydra(EntityType<? extends Hydra> type, Level level) { super(type, level); xpReward = 200; }
         private int heads;
+        private boolean slam;
+
+        @Override
+        public boolean hurt(DamageSource source, float amount) { return super.hurt(source, Math.min(25, amount)); }
+
 
         private final ServerBossEvent bar = new ServerBossEvent(Component.translatable("entity.loe_depths.hydra"),
             BossEvent.BossBarColor.GREEN, BossEvent.BossBarOverlay.NOTCHED_10);
@@ -75,6 +81,20 @@ public class Mobs {
                 cloud.addEffect(new MobEffectInstance(MobEffects.POISON, 100, 1));
                 cloud.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 2));
                 world.addFreshEntity(cloud);
+            }
+            // poison leap
+            if (tickCount % 160 == 80 && onGround() && distanceToSqr(t) > 16) {
+                Vec3 to = t.position().subtract(position()).normalize();
+                setDeltaMovement(to.x * 1.5, 0.7, to.z * 1.5);
+                hasImpulse = true;
+                slam = true;
+            } else if (slam && onGround() && tickCount % 160 > 90) {
+                slam = false;
+                for (Player p : world.getEntitiesOfClass(Player.class, getBoundingBox().inflate(4))) {
+                    p.hurt(damageSources().mobAttack(this), 12);
+                    p.addEffect(new MobEffectInstance(MobEffects.POISON, 100, 2));
+                }
+                world.sendParticles(ParticleTypes.ITEM_SLIME, getX(), getY() + 0.3, getZ(), 80, 3, 0.2, 3, 0.1);
             }
             int wanted = getHealth() < getMaxHealth() / 3 ? 2 : getHealth() < getMaxHealth() * 2 / 3 ? 1 : 0;
             if (wanted > heads) {
@@ -136,6 +156,15 @@ public class Mobs {
                 }
                 world.sendParticles(ParticleTypes.EXPLOSION, getX(), getY() + 0.5, getZ(), 20, 3, 0.2, 3, 0);
             }
+            // meteor rain below 75%
+            if (getHealth() < getMaxHealth() * 0.75F && tickCount % 220 == 110) {
+                for (int i = 0; i < 9; i++) {
+                    SmallFireball ball = new SmallFireball(world, t.getX() + random.nextInt(9) - 4, t.getY() + 12 + i,
+                        t.getZ() + random.nextInt(9) - 4, 0, -0.1, 0);
+                    ball.setOwner(this);
+                    world.addFreshEntity(ball);
+                }
+            }
             if (tickCount % 90 == 45 && distanceToSqr(t) > 36) {
                 Vec3 dir = t.position().subtract(position()).normalize();
                 setDeltaMovement(dir.x * 1.6, 0.4, dir.z * 1.6);
@@ -146,7 +175,7 @@ public class Mobs {
         @Override
         public boolean hurt(DamageSource source, float amount) {
             // heavy plate: arrows barely work
-            return super.hurt(source, source.is(DamageTypeTags.IS_PROJECTILE) ? amount * 0.25F : amount);
+            return super.hurt(source, Math.min(25, source.is(DamageTypeTags.IS_PROJECTILE) ? amount * 0.25F : amount));
         }
         @Override protected boolean isSunSensitive() { return false; }
         @Override protected boolean convertsInWater() { return false; }
@@ -169,6 +198,10 @@ public class Mobs {
 
     public static class Reaper extends WitherSkeleton {
         public Reaper(EntityType<? extends Reaper> type, Level level) { super(type, level); xpReward = 250; }
+        private boolean guards;
+
+        @Override
+        public boolean hurt(DamageSource source, float amount) { return super.hurt(source, Math.min(25, amount)); }
         @Override protected boolean isSunBurnTick() { return false; }
 
 
@@ -200,6 +233,14 @@ public class Mobs {
             }
             if (getHealth() < getMaxHealth() / 2 && tickCount % 400 == 1)
                 for (int i = 0; i < 3; i++) minion(world, EntityType.VEX, t);
+            // calls guards once below 25%
+            if (!guards && getHealth() < getMaxHealth() / 4) {
+                guards = true;
+                for (int i = 0; i < 2; i++) minion(world, EntityType.WITHER_SKELETON, t);
+            }
+            // death sentence: a weakened player takes heavy damage
+            if (tickCount % 60 == 15 && distanceToSqr(t) < 100 && t.getHealth() < t.getMaxHealth() * 0.3F)
+                t.hurt(damageSources().indirectMagic(this, this), 8);
             if (getHealth() < getMaxHealth() / 3 && tickCount % 120 == 30)
                 addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 50, 0));
         }
